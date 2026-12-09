@@ -146,6 +146,20 @@ function openLibrary(directory) {
             "GROUP BY ft.tag_id HAVING SUM(CASE WHEN f.diary_name LIKE '%簇' THEN 0 ELSE 1 END) = 0").map(row => row.id));
     }
 
+    function diaries() {
+        return db.all("SELECT DISTINCT diary_name AS name FROM files WHERE diary_name <> '' ORDER BY name")
+            .map(row => row.name);
+    }
+
+    /** 检索回放用：这些片段的路径和开头一段，只取指定日记本里的。 */
+    function replayChunkMetadata(ids, diary) {
+        if (!ids.length) return [];
+        const placeholders = ids.map(() => '?').join(',');
+        return db.all('SELECT c.id, f.path, substr(c.content, 1, 240) AS content ' +
+            'FROM chunks c JOIN files f ON f.id = c.file_id ' +
+            `WHERE f.diary_name = ? AND c.id IN (${placeholders})`, diary, ...ids);
+    }
+
     const excerptOf = text => String(text || '').replace(/\s+/g, ' ').trim();
 
     /** 带这个 Tag 的日记片段。 */
@@ -167,7 +181,7 @@ function openLibrary(directory) {
 
     return {
         directory, readyArtifacts, tagSnapshot, chunkSnapshot, tags, residuals, riverNetwork, vectorReader,
-        chunks, clusterOnlyTags, chunksOfTag, chunkDetail, close: () => db.close(),
+        chunks, clusterOnlyTags, diaries, replayChunkMetadata, chunksOfTag, chunkDetail, close: () => db.close(),
     };
 }
 

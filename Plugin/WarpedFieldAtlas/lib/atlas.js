@@ -3,6 +3,7 @@
 // 双曲场图的数据服务。对知识库只读；缓存只写在 cacheDirectory（插件自己的目录）里。
 // 接口（都是 GET，返回 JSON）：
 //   /status                      知识库里有哪些场、快照是否当前一代、距离函数自检结果
+//   /diaries                     库里有哪些日记本（检索回放选日记本用）
 //   /field/<tag|chunk>           全部节点：半径、角度、话题团、名称等，画全景图用
 //   /field/<kind>/node/<id>      一个节点的详情：数值、连线、对应的片段或 Tag
 //   /field/<kind>/query?node=<id>  以一个节点为查询：夹角、距离、等距离线和精算名次保证
@@ -137,7 +138,7 @@ function createAtlas({
     }
 
     /**
-     * scope：'all' 是快照里的全部节点；
+     * scope：'all' 是快照里的全部节点（检索回放用它，和真实检索一致）；
      * 'diary' 去掉只属于思维簇的节点，剩下的重新排布。库里没有思维簇时两者是同一个场。
      */
     function build(kind, scope = 'all') {
@@ -224,7 +225,7 @@ function createAtlas({
         if (field.vectors) return field.vectors;
         const { index, count } = field;
         const dim = index.dimension;
-        const exact = count * dim * 4 <= exactBytes;
+        const exact = canLoadExact(field);
         const read = library.vectorReader(field.kind === 'tag' ? 'tags' : 'chunks');
         const norm = new Float64Array(count);
         const missing = [];
@@ -254,6 +255,10 @@ function createAtlas({
         }
         field.vectors = { exact: false, codes, scale, slack, norm, missing, dim, read, one, scratch };
         return field.vectors;
+    }
+
+    function canLoadExact(field) {
+        return field.count * field.index.dimension * Float32Array.BYTES_PER_ELEMENT <= exactBytes;
     }
 
     /** 一个节点的精确向量（场的坐标）。压缩装法下现从库里读，写进 vectors.one；读不出来返回 null。 */
@@ -657,6 +662,7 @@ function createAtlas({
         // 默认是快照里的全部节点；scope=diary 去掉只属于思维簇的节点。
         const scope = params.get('scope') === 'diary' ? 'diary' : 'all';
         if (parts.length === 1 && parts[0] === 'status') return status();
+        if (parts.length === 1 && parts[0] === 'diaries') return { diaries: library.diaries() };
         if (parts[0] === 'field' && parts.length === 2) return fieldPayload(parts[1], scope);
         if (parts[0] === 'field' && parts[2] === 'node' && parts.length === 4) {
             const id = Number(parts[3]);
@@ -676,6 +682,7 @@ function createAtlas({
 
     return {
         handle, status, fieldOf, loadVectors, query, rankVector, chunkQueryRadius,
+        replayChunkMetadata: library.replayChunkMetadata, canLoadExact,
         close: () => { library.close(); messageDb?.close(); },
     };
 }
