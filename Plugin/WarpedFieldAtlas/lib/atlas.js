@@ -11,6 +11,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { chunkTitle } = require('./chunkTitle');
 const { parseTagField, parseChunkField } = require('./snapshot');
 const { createGeometry } = require('./geometry');
 const { computeLayout, LAYOUT_VERSION } = require('./layout');
@@ -127,7 +128,7 @@ function createAtlas({
             field.labels = index.ids.map(id => {
                 const row = rows.get(id);
                 if (!row) return `片段#${id}`;
-                const name = path.basename(String(row.path || '')).replace(/\.(txt|md)$/i, '');
+                const name = chunkTitle(row.path, row.content) || path.basename(String(row.path || '')).replace(/\.(txt|md)$/i, '');
                 return `${row.diary} · ${name}${row.position ? ` #${row.position + 1}` : ''}`;
             });
         }

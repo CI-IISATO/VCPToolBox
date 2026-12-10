@@ -136,7 +136,7 @@ function openLibrary(directory) {
     }
 
     function chunks() {
-        return db.all('SELECT c.id, c.file_id AS file, c.chunk_index AS position, f.diary_name AS diary, f.path ' +
+        return db.all('SELECT c.id, c.file_id AS file, c.chunk_index AS position, f.diary_name AS diary, f.path, substr(c.content, 1, 240) AS content ' +
             'FROM chunks c JOIN files f ON f.id = c.file_id ORDER BY c.id');
     }
 
