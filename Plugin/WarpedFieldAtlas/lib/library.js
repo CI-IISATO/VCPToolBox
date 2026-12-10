@@ -140,6 +140,12 @@ function openLibrary(directory) {
             'FROM chunks c JOIN files f ON f.id = c.file_id ORDER BY c.id');
     }
 
+    /** 思维簇（名字以“簇”结尾的日记本，检索按这个约定跳过它们）独占的 Tag：挂着的文件全在这类本子里。 */
+    function clusterOnlyTags() {
+        return new Set(db.all("SELECT ft.tag_id AS id FROM file_tags ft JOIN files f ON f.id = ft.file_id " +
+            "GROUP BY ft.tag_id HAVING SUM(CASE WHEN f.diary_name LIKE '%簇' THEN 0 ELSE 1 END) = 0").map(row => row.id));
+    }
+
     const excerptOf = text => String(text || '').replace(/\s+/g, ' ').trim();
 
     /** 带这个 Tag 的日记片段。 */
@@ -161,7 +167,7 @@ function openLibrary(directory) {
 
     return {
         directory, readyArtifacts, tagSnapshot, chunkSnapshot, tags, residuals, riverNetwork, vectorReader,
-        chunks, chunksOfTag, chunkDetail, close: () => db.close(),
+        chunks, clusterOnlyTags, chunksOfTag, chunkDetail, close: () => db.close(),
     };
 }
 
